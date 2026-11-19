@@ -44,6 +44,9 @@ function handleEvent(ev) {
   if (ev.type === 'plan') {
     const dropped = ev.dropped?.length ? ` · отброшено: ${ev.dropped.join('; ')}` : '';
     addMsg('sys', `план: ${ev.agents.join(' → ')}${dropped}`);
+  } else if (ev.type === 'verify') {
+    const lost = ev.missing?.length ? ` · не выполнено: ${ev.missing.join(', ')}` : '';
+    addMsg('sys', `сверка плана: ${ev.ok ? 'ok' : 'расхождение'}${lost}`);
   } else if (ev.type === 'reply') {
     addMsg('bot', ev.text, ev.sources?.length ? `источники: ${ev.sources.join(', ')}` : null);
   } else if (ev.type === 'error') {

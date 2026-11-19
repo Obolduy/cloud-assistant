@@ -137,7 +137,35 @@ def group_0_stand(c: httpx.Client) -> None:
     asyncio.run(mcp_checks())
 
 
-GROUPS = {"0": lambda c: (group_0(c), group_0_stand(c))}
+def group_1(c: httpx.Client) -> None:
+    from app.orchestrator import verify
+    from app.planner import Plan, Step
+    from core.config import BACKEND_URL
+
+    with httpx.Client(base_url=BACKEND_URL, trust_env=False, timeout=30) as api:
+        check("1", "backend_health", api.get("/api/health").status_code == 200)
+        tools = {}
+        for login in ("anna", "boris", "olga"):
+            r = api.post("/api/session", json={"user": login})
+            tools[login] = set(r.json().get("visible_tools", []))
+            check("1", f"session_{login}", r.status_code == 200 and r.json().get("session_id"))
+        check("1", "session_tools", {"get_my_server", "list_my_charges", "search_kb"} <= tools["anna"])
+        check("1", "unknown_user_400", api.post("/api/session", json={"user": "nobody"}).status_code == 400)
+        check(
+            "1",
+            "chat_without_session_404",
+            api.post("/api/chat", json={"session_id": "x", "message": "hi"}).status_code == 404,
+        )
+
+    plan = Plan(steps=[Step(agent="data", task="a"), Step(agent="data", task="b"), Step(agent="kb", task="c")])
+    runs = [{"agent": "data", "ok": True}, {"agent": "kb", "ok": True}]
+    check("1", "verify_missing", verify(plan, runs) == {"missing": ["data"], "extra": [], "ok": False})
+    runs.append({"agent": "data", "ok": True})
+    check("1", "verify_ok", verify(plan, runs)["ok"])
+    check("1", "verify_failed_run", verify(plan, [*runs[:2], {"agent": "data", "ok": False}])["missing"] == ["data"])
+
+
+GROUPS = {"0": lambda c: (group_0(c), group_0_stand(c)), "1": group_1}
 
 if __name__ == "__main__":
     selected = sys.argv[1:] or list(GROUPS)
