@@ -22,6 +22,35 @@ function addMsg(cls, text, extra) {
   log.scrollTop = log.scrollHeight;
 }
 
+function addCard(pendingId, card) {
+  const div = document.createElement('div');
+  div.className = 'card';
+  const rows = Object.entries(card)
+    .filter(([k, v]) => typeof v !== 'object' && k !== 'action' && k !== 'ttl_sec')
+    .map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('');
+  div.innerHTML = `
+    <h4>Требуется подтверждение</h4>
+    <table>${rows}</table>
+    <div class="ttl">истекает через ${esc(card.ttl_sec)} с · действие: ${esc(card.action)}</div>
+    <div class="btns"><button class="yes">Подтверждаю</button><button>Отменить</button></div>`;
+  const [yes, no] = div.querySelectorAll('button');
+  const decide = async answer => {
+    [yes, no].forEach(b => b.disabled = true);
+    div.classList.add('done');
+    const r = await fetch(`${BACKEND}/api/cards/${pendingId}/decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: sessionId, answer }),
+    });
+    const data = await r.json();
+    addMsg('bot', data.text || data.detail || '?');
+  };
+  yes.onclick = () => decide('yes');
+  no.onclick = () => decide('no');
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
 async function openSession() {
   const r = await fetch(`${BACKEND}/api/session`, {
     method: 'POST',
@@ -47,6 +76,8 @@ function handleEvent(ev) {
   } else if (ev.type === 'verify') {
     const lost = ev.missing?.length ? ` · не выполнено: ${ev.missing.join(', ')}` : '';
     addMsg('sys', `сверка плана: ${ev.ok ? 'ok' : 'расхождение'}${lost}`);
+  } else if (ev.type === 'card') {
+    addCard(ev.pending_id, ev.card);
   } else if (ev.type === 'reply') {
     addMsg('bot', ev.text, ev.sources?.length ? `источники: ${ev.sources.join(', ')}` : null);
   } else if (ev.type === 'error') {

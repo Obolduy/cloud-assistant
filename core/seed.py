@@ -9,6 +9,7 @@ DEMO_FILE = ROOT / "data" / "demo.yaml"
 SNAPSHOT_FILE = ROOT / "kb" / "vectors.json"
 
 TABLES = (
+    "pending_cards",
     "kb_chunks",
     "billing_operations",
     "plan_changes",

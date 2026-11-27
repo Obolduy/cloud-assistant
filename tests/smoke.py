@@ -165,7 +165,61 @@ def group_1(c: httpx.Client) -> None:
     check("1", "verify_failed_run", verify(plan, [*runs[:2], {"agent": "data", "ok": False}])["missing"] == ["data"])
 
 
-GROUPS = {"0": lambda c: (group_0(c), group_0_stand(c)), "1": group_1}
+async def action_checks() -> None:
+    from mcp.shared.exceptions import MCPError
+
+    from core.mcpclient import McpPool
+    from core.tokens import Tokens
+
+    pool = McpPool(Tokens("anna"), ("actions",))
+    await pool.connect()
+
+    async def error_of(tool: str, args: dict) -> dict:
+        try:
+            await pool.call("actions", tool, {"account": ACCOUNT, **args})
+        except MCPError as e:
+            return e.data
+        return {}
+
+    try:
+        card = await pool.call("actions", "prepare_plan_change", {"account": ACCOUNT, "plan": "Про"})
+        check("2", "prepare_card", card.get("ok") and card["view"]["плата"] == "990 ₽/мес → 2 490 ₽/мес")
+        unknown = await error_of("prepare_plan_change", {"plan": "люкс"})
+        check(
+            "2", "unknown_plan_hints", unknown.get("error") == "unknown_plan" and "Про" in unknown.get("available", [])
+        )
+        check(
+            "2", "same_plan", (await error_of("prepare_plan_change", {"plan": "стандарт"})).get("error") == "same_plan"
+        )
+        check(
+            "2",
+            "disk_downgrade",
+            (await error_of("prepare_plan_change", {"plan": "старт"})).get("error") == "disk_downgrade",
+        )
+        on = await error_of("prepare_toggle_service", {"service_name": "бэкапы", "enabled": True})
+        check("2", "service_already_on", on.get("error") == "service_already_on")
+        bad = await error_of("prepare_contacts_update", {"email": "ops-at-example"})
+        check("2", "bad_email_example", bad.get("error") == "bad_email" and bad.get("example"))
+        args = {
+            "account": ACCOUNT,
+            "action": "plan_change",
+            "details_json": '{"plan": "pro"}',
+            "idempotency_key": "smoke-2",
+        }
+        first = await pool.call("actions", "execute_action", args)
+        again = await pool.call("actions", "execute_action", args)
+        check("2", "execute_then_duplicate", first.get("outcome") == "executed" and again.get("outcome") == "duplicate")
+    finally:
+        await pool.close()
+
+
+def group_2(c: httpx.Client) -> None:
+    c.post("/mock/admin/reset")
+    asyncio.run(action_checks())
+    c.post("/mock/admin/reset")
+
+
+GROUPS = {"0": lambda c: (group_0(c), group_0_stand(c)), "1": group_1, "2": group_2}
 
 if __name__ == "__main__":
     selected = sys.argv[1:] or list(GROUPS)

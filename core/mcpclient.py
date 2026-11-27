@@ -6,7 +6,8 @@ from agents.mcp import MCPServerStreamableHttp
 from mcp.shared.exceptions import MCPError
 
 from core import config
-from core.server_auth import FORBIDDEN_CODE
+
+TRANSPORT_ERROR_CODE = -32603
 
 
 def client_factory(headers=None, timeout=None, auth=None, **kwargs) -> httpx2.AsyncClient:
@@ -55,7 +56,7 @@ class McpPool:
         try:
             return await self._call_once(resource_key, tool, args)
         except MCPError as e:
-            if e.code == FORBIDDEN_CODE:
+            if e.code != TRANSPORT_ERROR_CODE:
                 raise
             return await self._reconnect_and_retry(resource_key, tool, args)
         except Exception:

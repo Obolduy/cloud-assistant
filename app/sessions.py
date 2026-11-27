@@ -17,6 +17,10 @@ class Session:
     planner: object | None = None
     session_id: str = field(default_factory=lambda: f"sess_{uuid.uuid4().hex[:8]}")
 
+    @property
+    def account_id(self) -> str:
+        return self.user["account_id"] or ""
+
 
 SESSIONS: dict[str, Session] = {}
 
@@ -27,7 +31,7 @@ async def open_session(login: str) -> Session:
         raise KeyError(login)
     tokens = Tokens(login)
     claims = await tokens.claims("account")
-    pool = McpPool(tokens, resource_keys=("account", "billing", "kb"))
+    pool = McpPool(tokens, resource_keys=("account", "billing", "kb", "actions"))
     await pool.connect()
     session = Session(login=login, user=user, tokens=tokens, pool=pool, claims=claims)
     SESSIONS[session.session_id] = session

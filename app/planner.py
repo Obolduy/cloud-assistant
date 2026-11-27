@@ -4,6 +4,7 @@ from pydantic import AliasChoices, BaseModel, Field
 from app import llm
 
 READ_AGENTS = ("data", "kb")
+ACTION_AGENTS = ("plan", "tickets")
 
 
 class Step(BaseModel):
@@ -31,12 +32,19 @@ PLANNER_PROMPT = """\
   list_my_charges.
 - kb – агент базы знаний: правила списаний и смены конфигурации, услуги, описания
   конфигураций, контакты. Инструмент: search_kb.
+- plan – агент изменений: смена конфигурации сервера, подключение и отключение услуг,
+  смена почты и телефона для уведомлений. Готовит карточку подтверждения. action=true.
+- tickets – агент эскалации: позвать инженера поддержки, сервер не отвечает, жалоба.
+  action=true.
 
 Правила:
 - вопрос о данных аккаунта – один шаг data, даже если вопросов несколько;
 - вопрос о правилах и последствиях – шаг kb;
 - «почему списали» – два шага: data (факты списаний) и kb (правила списаний);
 - сравнение конфигураций – шаг data;
+- просьба сменить конфигурацию, услугу или контакты – шаг plan с action=true, в task
+  прямая команда: «сменить конфигурацию на <название>»;
+- просьба позвать человека или проблема, которую не решить данными, – шаг tickets;
 - данных для плана не хватает – заполни question и оставь steps пустым;
 - приветствие и благодарность – пустые steps.
 
@@ -52,10 +60,12 @@ def build_planner():
 def gate(plan: Plan) -> tuple[Plan, list[str]]:
     clean, dropped = [], []
     for step in plan.steps:
-        if step.agent not in READ_AGENTS:
+        if step.agent in ACTION_AGENTS:
+            clean.append(step)
+        elif step.agent in READ_AGENTS:
+            clean.append(step.model_copy(update={"action": False}))
+        else:
             dropped.append(f"{step.agent}: агента нет в каталоге")
-            continue
-        clean.append(step.model_copy(update={"action": False}))
     return Plan(steps=clean, question=plan.question), dropped
 
 

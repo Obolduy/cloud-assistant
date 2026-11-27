@@ -53,6 +53,17 @@ LM Studio.
 - Сверка плана с запусками: событие `verify` с `missing`, `extra`, `ok`, упавший агент не теряется.
 - `make smoke G=1`: бэкенд, сессии трех пользователей, сверка плана.
 
+## Старт третьей встречи (`workshop-3-start`)
+
+- Action-MCP (`make actions`, порт 8220): `prepare_plan_change`, `prepare_toggle_service`,
+  `prepare_contacts_update`, `execute_action`, `create_ticket`. Ошибки – машиночитаемые коды с
+  подсказками, нормализация названий конфигураций, услуг, почты и телефона.
+- Карточка подтверждения – состояние в базе с TTL, «да» и «нет» разбирает код, кнопки карточки
+  в чате. Исполнение вызывает код, ответ «Готово» пишет код по исходу биллинга.
+- Агенты `plan` и `tickets`, гейт оставляет пометку действия только у них.
+- Сбой биллинга на стенде: `POST /mock/admin/fail-next {"mode": "down" | "lost", "count": 1}`.
+- `make smoke G=2`: контракты и исполнение с ключом.
+
 ## Запуск
 
 Нужны Python 3.12, Docker и LM Studio с моделью, которая вызывает инструменты (`google/gemma-4-e4b`),
@@ -64,7 +75,8 @@ make install
 cp .env.example .env   # порт 5436 занят? поменяйте PG_PORT и PG_DSN
 make infra && make migrate && make seed
 make stand             # терминал 1, чат: http://127.0.0.1:8100
-make api               # терминал 2
+make actions           # терминал 2
+make api               # терминал 3
 ```
 
 ```sh

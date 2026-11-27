@@ -29,9 +29,18 @@ async def get_charges(request: Request) -> JSONResponse:
     return JSONResponse(store.charges(_account(request), request.query_params.get("period")))
 
 
+FAULTS = {"mode": "", "count": 0}
+
+
 async def post_plan_change(request: Request) -> JSONResponse:
     body = await request.json()
+    if FAULTS["count"] > 0 and FAULTS["mode"] == "down":
+        FAULTS["count"] -= 1
+        return JSONResponse({"error": "billing_unavailable"}, status_code=503)
     result = store.change_plan(body.get("account", ""), body.get("plan", ""), body.get("idempotency_key", ""))
+    if FAULTS["count"] > 0 and FAULTS["mode"] == "lost":
+        FAULTS["count"] -= 1
+        return JSONResponse({"error": "billing_unavailable"}, status_code=503)
     status = {"not_found": 404, "idempotency_key_required": 400}.get(result["outcome"], 200)
     return JSONResponse(result, status_code=status)
 
@@ -59,7 +68,14 @@ async def post_ticket(request: Request) -> JSONResponse:
 
 
 async def admin_reset(request: Request) -> JSONResponse:
+    FAULTS.update(mode="", count=0)
     return JSONResponse({"ok": True, **seed.seed()})
+
+
+async def admin_fail_next(request: Request) -> JSONResponse:
+    body = await request.json()
+    FAULTS.update(mode=body.get("mode", "down"), count=int(body.get("count", 1)))
+    return JSONResponse(FAULTS)
 
 
 async def admin_quota(request: Request) -> JSONResponse:
@@ -84,5 +100,6 @@ def mock_routes() -> list[Route]:
         Route("/mock/tickets", post_ticket, methods=["POST"]),
         Route("/mock/admin/reset", admin_reset, methods=["POST"]),
         Route("/mock/admin/billing-quota", admin_quota, methods=["POST"]),
+        Route("/mock/admin/fail-next", admin_fail_next, methods=["POST"]),
         Route("/mock/admin/counts", admin_counts, methods=["GET"]),
     ]

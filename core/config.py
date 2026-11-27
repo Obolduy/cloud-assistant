@@ -13,14 +13,18 @@ STAND_URL = f"http://127.0.0.1:{STAND_PORT}"
 ISSUER_URL = STAND_URL
 BACKEND_PORT = int(os.environ.get("BACKEND_PORT", "8000"))
 BACKEND_URL = f"http://127.0.0.1:{BACKEND_PORT}"
+ACTIONS_PORT = int(os.environ.get("ACTIONS_PORT", "8220"))
+ACTIONS_URL = f"http://127.0.0.1:{ACTIONS_PORT}"
 
 RESOURCES = {
     "account": f"{STAND_URL}/account",
     "billing": f"{STAND_URL}/billing",
     "kb": f"{STAND_URL}/kb",
+    "actions": f"{ACTIONS_URL}/actions",
 }
 
 TOKEN_TTL_SEC = int(os.environ.get("TOKEN_TTL_SEC", "3600"))
+CARD_TTL_SEC = int(os.environ.get("CARD_TTL_SEC", "120"))
 DAILY_PLAN_CHANGE_LIMIT = 3
 
 EMBED_URL = os.environ.get("EMBED_URL", "http://127.0.0.1:1234/v1/embeddings")
